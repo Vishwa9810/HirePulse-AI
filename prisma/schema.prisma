@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  RECRUITER
+  ADMIN
+}
+
+enum ListingType {
+  JOB
+  INTERNSHIP
+  LIVE_PROJECT
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SCREENING
+  INTERVIEW_SCHEDULED
+  SELECTED
+  REJECTED
+}
+
+model User {
+  id          String               @id @default(cuid())
+  role        Role
+  name        String
+  email       String               @unique
+  password    String
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  applications Application[]
+  listings    Listing[]            @relation("RecruiterListings")
+  mentorshipBookings MentorshipBooking[] @relation("StudentBookings")
+  interviews  Interview[]          @relation("CandidateInterviews")
+  notifications Notification[]
+  tests       TestAttempt[]
+  reviewsAuthored Review[]         @relation("Reviewer")
+}
+
+model Listing {
+  id          String        @id @default(cuid())
+  type        ListingType
+  title       String
+  description String
+  requiredSkills String[]
+  salary      String?
+  deadline    DateTime
+  openings    Int
+  status      String
+  recruiterId String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  recruiter   User          @relation("RecruiterListings", fields: [recruiterId], references: [id])
+  applications Application[]
+}
+
+model Application {
+  id          String            @id @default(cuid())
+  studentId   String
+  listingId   String
+  status      ApplicationStatus @default(APPLIED)
+  aiMatchScore Int?
+  timeline    Json?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  student     User              @relation(fields: [studentId], references: [id])
+  listing     Listing           @relation(fields: [listingId], references: [id])
+  reviews     Review[]
+  interview   Interview?
+
+  @@index([studentId, status])
+  @@index([listingId, status])
+}
+
+model MentorshipBooking {
+  id             String   @id @default(cuid())
+  studentId      String
+  mentorName     String
+  scheduledAt    DateTime
+  meetingUrl     String?
+  paymentStatus  String?
+  feedback       String?
+  createdAt      DateTime @default(now())
+  student        User     @relation("StudentBookings", fields: [studentId], references: [id])
+}
+
+model TestAttempt {
+  id            String   @id @default(cuid())
+  userId         String
+  testType       String
+  score          Int
+  strengths      String[]
+  weaknesses     String[]
+  roadmap        Json?
+  takenAt        DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id])
+}
+
+model Interview {
+  id            String   @id @default(cuid())
+  applicationId String   @unique
+  candidateId   String
+  interviewer   String
+  scheduledAt   DateTime
+  notes         String?
+  reminderSent  Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  application   Application @relation(fields: [applicationId], references: [id])
+  candidate     User        @relation("CandidateInterviews", fields: [candidateId], references: [id])
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  applicationId String
+  reviewerId    String
+  summary       String
+  strengths     String[]
+  weaknesses    String[]
+  recommendation String
+  confidence    Float
+  createdAt     DateTime @default(now())
+  application   Application @relation(fields: [applicationId], references: [id])
+  reviewer      User        @relation("Reviewer", fields: [reviewerId], references: [id])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  body        String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+}
